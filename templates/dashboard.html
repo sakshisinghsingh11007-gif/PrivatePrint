@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>PrivatePrint - Shop Dashboard</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; padding: 30px; background: #f4f6f9; color: #333; margin: 0; }
+    .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 15px; margin-bottom: 20px; }
+    .title h2 { margin: 0; color: #1976d2; }
+    .title p { margin: 5px 0 0; color: #666; font-size: 14px; }
+    .qr-box { text-align: center; background: #f8f9fa; padding: 10px; border-radius: 8px; border: 1px solid #ddd; }
+    .qr-box img { width: 110px; height: 110px; }
+    .qr-box p { margin: 5px 0 0; font-size: 12px; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #eee; padding: 14px; text-align: left; }
+    th { background: #1976d2; color: white; }
+    tr:hover { background: #f9fbff; }
+    button { padding: 8px 16px; background: #2e7d32; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #1b5e20; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title">
+        <h2>PrivatePrint — Shopkeeper Dashboard</h2>
+        <p>Privacy-First Queue: <b>No photos are ever shown on this screen.</b></p>
+      </div>
+      <div class="qr-box">
+        <!-- Change the IP below if your Wi-Fi IP changes -->
+        <img id="qrImg" alt="Scan to Upload">
+        <p id="ipLabel">Scan to Upload</p>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Token #</th>
+          <th>Copies</th>
+          <th>Print Type</th>
+          <th>Amount</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="jobTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+    // Uses your current IP address (update if your Wi-Fi changes!)
+    const serverUrl = "http://10.65.216.6:5000";
+    document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(serverUrl)}`;
+    document.getElementById("ipLabel").innerText = serverUrl;
+
+    async function loadJobs() {
+      const res = await fetch('/api/jobs');
+      const jobs = await res.json();
+      if (jobs.length === 0) {
+        document.getElementById('jobTable').innerHTML = `<tr><td colspan="5" style="text-align:center; color:#888;">Queue is empty. Waiting for customers to scan the QR code...</td></tr>`;
+        return;
+      }
+      document.getElementById('jobTable').innerHTML = jobs.map(j => `
+        <tr>
+          <td><b>#${j.token}</b></td>
+          <td>${j.copies}</td>
+          <td>${j.color}</td>
+          <td><b>₹${j.price}</b></td>
+          <td><button onclick="printJob('${j.token}')">Confirm Paid & Print</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function printJob(token) {
+      await fetch('/api/print/' + token, { method: 'POST' });
+      loadJobs();
+    }
+
+    setInterval(loadJobs, 2000);
+    loadJobs();
+  </script>
+</body>
+</html>

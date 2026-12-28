@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PrivatePrint - Upload</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; max-width: 400px; margin: auto; }
+    input, select, button { width: 100%; padding: 12px; margin: 8px 0; font-size: 16px; }
+    #statusBox { display: none; padding: 15px; background: #e8f5e9; border-radius: 8px; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <h2>PrivatePrint</h2>
+  <p>Upload photo securely. No app, auto-deleted after print.</p>
+  <form id="uploadForm">
+    <input type="file" id="fileInput" accept="image/*" required>
+    <input type="number" id="copies" value="1" min="1" max="50" required>
+    <select id="color">
+      <option value="bw">Black & White (₹2 / copy)</option>
+      <option value="color">Colour (₹10 / copy)</option>
+    </select>
+    <button type="submit">Upload & Get Token</button>
+  </form>
+  <div id="statusBox"></div>
+
+  <script>
+    let currentToken = null;
+    document.getElementById('uploadForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append('file', document.getElementById('fileInput').files[0]);
+      fd.append('copies', document.getElementById('copies').value);
+      fd.append('color', document.getElementById('color').value);
+
+      const res = await fetch('/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      currentToken = data.token;
+      document.getElementById('uploadForm').style.display = 'none';
+      const box = document.getElementById('statusBox');
+      box.style.display = 'block';
+      box.innerHTML = `<h3>Token #${data.token}</h3><p>Pay ₹${data.price} at counter.</p><p id="msg">Waiting for shopkeeper to print...</p>`;
+      
+      // Poll status every 2 seconds
+      const timer = setInterval(async () => {
+        const sr = await fetch('/status/' + currentToken);
+        const sd = await sr.json();
+        if (sd.status === 'deleted') {
+          document.getElementById('msg').innerHTML = '<b>✅ Print done! Your file is deleted.</b>';
+          clearInterval(timer);
+        }
+      }, 2000);
+    };
+  </script>
+</body>
+</html>
